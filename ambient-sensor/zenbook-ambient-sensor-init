@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+# The Zenbook S14's ambient-light sensor sits behind the Intel Integrated
+# Sensor Hub. The hub can come up without registering the sensor,
+# and no illuminance device appears. Rebinding the hub's PCI device brings it
+# back. This waits up to 30 s for the sensor and fails if it never shows.
+import time
+from pathlib import Path
+
+iio = Path("/sys/bus/iio/devices")
+driver = Path("/sys/bus/pci/drivers/intel_ish_ipc")
+device = "0000:00:12.0"
+
+
+def find_sensor():
+    return next(iter(iio.glob("iio:device*/in_illuminance_raw")), None)
+
+
+sensor = find_sensor()
+if sensor is None and (driver / device).exists():
+    (driver / "unbind").write_text(device)
+    (driver / "bind").write_text(device)
+
+for _ in range(30):
+    sensor = find_sensor()
+    if sensor is not None:
+        break
+    time.sleep(1)
+else:
+    raise SystemExit("Ambient-light sensor did not appear")

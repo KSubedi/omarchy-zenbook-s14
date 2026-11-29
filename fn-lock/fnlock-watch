@@ -1,0 +1,37 @@
+#!/bin/bash
+# Publishes the ASUS Fn-lock state (toggled by Fn+Esc) to /run/fnlock/state.
+# asus-wmi handles the toggle in-kernel and emits no input event, so we watch
+# its firmware write: DEVS(0x00100023, v) via a kprobe on wmi_evaluate_method.
+#   1 = Fn lock on (F1-F12), 0 = off (media keys)
+set -euo pipefail
+T=/sys/kernel/tracing
+NAME=fnlock_wmi
+I=$T/instances/fnlock
+OUT=/run/fnlock
+
+cleanup() {
+  [[ -d $I ]] && { echo 0 > "$I/events/kprobes/$NAME/enable" 2>/dev/null || true; rmdir "$I" 2>/dev/null || true; }
+  echo "-:$NAME" >> $T/kprobe_events 2>/dev/null || true
+}
+trap cleanup EXIT
+cleanup
+
+mkdir -p $OUT; chmod 755 $OUT
+publish() { printf '%s\n' "$1" > $OUT/.state.tmp; chmod 644 $OUT/.state.tmp; mv -f $OUT/.state.tmp $OUT/state; }
+
+# /run survives service restarts but not reboots; on boot the driver applies fnlock_default.
+if [[ ! -f $OUT/state ]]; then
+  [[ $(cat /sys/module/asus_wmi/parameters/fnlock_default) == Y ]] && publish 1 || publish 0
+fi
+
+# x86_64: wmi_evaluate_method(guid=di, instance=si, method_id=dx, in=cx, out=r8)
+echo "p:$NAME wmi_evaluate_method mid=%dx:u32 dev=+0(+8(%cx)):u32 val=+4(+8(%cx)):u32" >> $T/kprobe_events
+mkdir -p $I
+echo 'mid == 0x53564544 && dev == 0x100023' > "$I/events/kprobes/$NAME/filter"
+echo 1 > "$I/events/kprobes/$NAME/enable"
+
+while read -r line; do
+  [[ $line =~ val=([0-9]+) ]] || continue
+  v=$(( BASH_REMATCH[1] ? 1 : 0 ))
+  [[ $(cat $OUT/state 2>/dev/null) == "$v" ]] || publish "$v"
+done < "$I/trace_pipe"

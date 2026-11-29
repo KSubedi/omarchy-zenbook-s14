@@ -1,0 +1,29 @@
+#!/bin/bash
+# Show an on-screen display when the camera key toggles privacy (see
+# camera-privacy-watch.service). Uses the Omarchy OSD, or a desktop
+# notification where Omarchy is not installed. The icons need a Nerd Font.
+F=/run/camera-privacy/state
+ICON_ON=$'\U000F0100'   # nf-md-camera
+ICON_OFF=$'\U000F05DF'  # nf-md-camera_off
+osd() {  # osd <icon> <message>
+  if command -v omarchy >/dev/null 2>&1; then
+    omarchy osd -i "$1" -m "$2"
+  else
+    notify-send -t 1500 "$2"
+  fi
+}
+show() {
+  case $(cat $F 2>/dev/null) in
+    off) osd "$ICON_ON" "Camera on" ;;
+    on)  osd "$ICON_OFF" "Camera off · privacy" ;;
+  esac
+}
+[[ ${1:-} == show ]] && { show; exit; }
+until [[ -d /run/camera-privacy ]]; do sleep 2; done
+last=$(cat $F 2>/dev/null)
+inotifywait -mq -e moved_to,close_write --format '%f' /run/camera-privacy | while read -r f; do
+  [[ $f == state ]] || continue
+  cur=$(cat $F 2>/dev/null)
+  [[ $cur == "$last" ]] && continue
+  last=$cur; show
+done

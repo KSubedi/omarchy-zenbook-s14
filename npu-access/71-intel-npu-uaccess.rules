@@ -1,0 +1,2 @@
+# Give the logged-in local user access to the Intel NPU (intel-npu-driver restricts it to the render group).
+SUBSYSTEM=="accel", KERNEL=="accel*", TAG+="uaccess"

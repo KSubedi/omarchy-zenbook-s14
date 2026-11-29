@@ -1,0 +1,70 @@
+#!/usr/bin/python3 -I
+# Zenbook S14 camera privacy (camera key, red key light) -> /run/camera-privacy/state.
+# The firmware only applies a key press (light + camera blanking) once the OS reads
+# WMI DSTS(0x00060078). Kernel 7.3 does not do that read (the asus-wmi patch
+# "fix camera key led on Zenbook S14" was not merged when this was written),
+# so this does it through the asus-nb-wmi debugfs interface.
+#   state "on"  = privacy on, camera blanked, key light red
+#   state "off" = camera available
+import os, struct, select, time
+
+DBG = "/sys/kernel/debug/asus-nb-wmi"
+OUT = "/run/camera-privacy"
+DEVID = "0x00060078"
+KEY_CAMERA = 212
+EVENT = struct.Struct("llHHi")
+
+
+def read_state():
+    with open(DBG + "/dev_id", "w") as f:
+        f.write(DEVID)
+    with open(DBG + "/dsts") as f:
+        text = f.read()               # "DSTS(0x60078) = 0xd0001"
+    val = int(text.rsplit("=", 1)[1], 16)
+    return "off" if val & 1 else "on"   # dev is "camera LED negated": 0 = LED on
+
+
+def publish(state):
+    os.makedirs(OUT, mode=0o755, exist_ok=True)
+    tmp = OUT + "/.state.tmp"
+    with open(tmp, "w") as f:
+        f.write(state + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT + "/state")
+
+
+def hotkeys():
+    for name in sorted(os.listdir("/sys/class/input")):
+        if not name.startswith("event"):
+            continue
+        try:
+            with open("/sys/class/input/%s/device/name" % name) as f:
+                if f.read().strip() == "Asus WMI hotkeys":
+                    return os.open("/dev/input/" + name, os.O_RDONLY)
+        except OSError:
+            pass
+    raise SystemExit("Asus WMI hotkeys input device not found")
+
+
+if not os.path.isdir(DBG):
+    os.system("mount -t debugfs none /sys/kernel/debug")
+
+state = read_state()
+publish(state)
+fd = hotkeys()
+while True:
+    data = os.read(fd, EVENT.size * 32)
+    pressed = False
+    for off in range(0, len(data) - EVENT.size + 1, EVENT.size):
+        _, _, etype, code, value = EVENT.unpack_from(data, off)
+        if etype == 1 and code == KEY_CAMERA and value == 1:
+            pressed = True
+    if not pressed:
+        continue
+    time.sleep(0.05)
+    new = read_state()
+    if new == state:                  # firmware may lag a little; read once more
+        time.sleep(0.15)
+        new = read_state()
+    state = new
+    publish(state)

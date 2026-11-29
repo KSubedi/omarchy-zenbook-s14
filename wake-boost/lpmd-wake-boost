@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# intel_lpmd pins apps to the four low-power cores whenever the machine looks
+# idle, and it reads a just-woken machine as idle: the wake burst (lock screen,
+# face unlock, browser catching up) then runs on those cores at ~1.3 GHz.
+# Hold every core open across the sleep and hand control back 25 s after wake.
+
+ctl=/usr/bin/intel_lpmd_control
+[[ -x $ctl ]] || exit 0
+systemctl is-active --quiet intel_lpmd.service || exit 0
+
+case $1 in
+  pre)
+    systemctl stop lpmd-wake-boost-end.timer 2>/dev/null
+    "$ctl" OFF >/dev/null 2>&1
+    ;;
+  post)
+    "$ctl" OFF >/dev/null 2>&1
+    systemd-run --quiet --collect --unit=lpmd-wake-boost-end --on-active=25 \
+      --timer-property=AccuracySec=1s "$ctl" AUTO 2>/dev/null
+    ;;
+esac
+exit 0

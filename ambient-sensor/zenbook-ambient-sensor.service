@@ -1,0 +1,11 @@
+[Unit]
+Description=Bring up the Zenbook S14 ambient-light sensor
+After=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/zenbook-ambient-sensor-init
+
+[Install]
+WantedBy=multi-user.target

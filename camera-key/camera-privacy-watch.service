@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply ASUS camera key privacy toggle and publish it to /run/camera-privacy/state
+After=sys-kernel-debug.mount systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/local/bin/camera-privacy-watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish ASUS Fn-lock state to /run/fnlock/state
+After=sys-kernel-tracing.mount systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/local/bin/fnlock-watch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

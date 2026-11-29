@@ -1,0 +1,27 @@
+#!/bin/bash
+# Show an on-screen display whenever the ASUS Fn-lock state changes (see
+# fnlock-watch.service). Uses the Omarchy OSD, or a desktop notification
+# where Omarchy is not installed.
+F=/run/fnlock/state
+osd() {  # osd <icon> <message>
+  if command -v omarchy >/dev/null 2>&1; then
+    omarchy osd -i "$1" -m "$2"
+  else
+    notify-send -t 1500 "$2"
+  fi
+}
+show() {
+  case $(cat $F 2>/dev/null) in
+    1) osd keyboard "Fn Lock On · F1–F12" ;;
+    0) osd keyboard "Fn Lock Off · Media keys" ;;
+  esac
+}
+[[ ${1:-} == show ]] && { show; exit; }
+until [[ -d /run/fnlock ]]; do sleep 2; done
+last=$(cat $F 2>/dev/null)
+inotifywait -mq -e moved_to,close_write --format '%f' /run/fnlock | while read -r f; do
+  [[ $f == state ]] || continue
+  cur=$(cat $F 2>/dev/null)
+  [[ $cur == "$last" ]] && continue
+  last=$cur; show
+done
