@@ -7,7 +7,7 @@
 # Run it as your normal user. It asks for sudo when a component needs root.
 set -euo pipefail
 
-ALL=(fn-lock camera-key wake-boost ambient-sensor webcam-tuning npu-access keyboard-idle speaker-tuning)
+ALL=(fn-lock camera-key wake-boost ambient-sensor webcam-tuning npu-access keyboard-idle speaker-tuning icc-profile)
 
 DESTDIR=${DESTDIR:-}
 if [[ -n $DESTDIR ]]; then
@@ -67,6 +67,10 @@ remove_keyboard-idle() {
 remove_speaker-tuning() {
   user_rm .config/pipewire/pipewire.conf.d/zenbook-speaker-fx.conf
   echo "  speaker-tuning: run 'systemctl --user restart pipewire'; your impulse response stays in ~/.local/share/pipewire-fx"
+}
+
+remove_icc-profile() {
+  echo "  icc-profile: remove the icc setting from ~/.config/hypr/monitors.lua, then delete the file in ~/.local/share/icc"
 }
 
 if [[ -z $DESTDIR && $EUID -eq 0 ]]; then

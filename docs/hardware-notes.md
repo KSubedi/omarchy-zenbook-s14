@@ -63,7 +63,8 @@ observations, not guarantees for other units or BIOS versions.
   `0000:00:12.0`, driver `intel_ish_ipc`). In the dark it only reports a few
   discrete values (0.40, 0.79 and 1.17 lux) with occasional spikes, so
   anything that follows it needs smoothing and hysteresis at the low end.
-- The panel is OLED, with brightness through `intel_backlight`. The keyboard
+- The panel is a Samsung OLED (ATNA40HQ05-0), with brightness through
+  `intel_backlight`. See [icc-profile](../icc-profile/README.md) for colour. The keyboard
   backlight is `asus::kbd_backlight`.
 
 ## NPU

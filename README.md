@@ -18,6 +18,7 @@ need.
 | [`npu-access`](#npu-access) | The Intel NPU is not usable by a normal user | Gives the logged-in user access |
 | [`keyboard-idle`](#keyboard-idle) | The keyboard backlight stays on while you read or watch | Turns it off after 10 s idle and restores it on activity |
 | [`speaker-tuning`](#speaker-tuning) (optional) | The speakers sound thin | A PipeWire filter on the speaker output only |
+| [`icc-profile`](#icc-profile) (optional) | Colours on the OLED look oversaturated | Sets up ASUS's factory colour profile in Hyprland |
 
 Tested on one machine: UX5406AA, BIOS 310, Intel Core Ultra 9 386H, Omarchy
 4.6 (rc), kernel 7.3.6, Hyprland 0.57. See
@@ -151,9 +152,15 @@ front of the built-in speakers only; headphones, HDMI and USB audio are left
 alone. The chain is: convolver, 60 Hz high-pass, a +3 dB bell at 766 Hz, and
 a limiter at -1 dB.
 
-The convolver needs a stereo impulse response (a `.wav` file), which is not
-included here. I use one taken from an Easy Effects preset made for laptop
-speakers, and I do not have the right to redistribute it.
+The convolver needs a stereo impulse response (a 48 kHz `.wav` file), which is
+not included here. Mine is a Dolby "Music, Balanced" response that came with
+an Easy Effects speaker preset; it is Dolby's, not mine to redistribute.
+Collections of such responses for laptop speakers exist, for example
+[linux-thinkpad-speaker-improvements](https://github.com/shuhaowu/linux-thinkpad-speaker-improvements)
+and the [Easy Effects community presets](https://github.com/wwmm/easyeffects/wiki/Community-presets).
+Those are in `.irs` format, which is a WAV file under another name. None of
+them was made for this laptop, so judge by ear. The rest of the chain was
+tuned by ear on the S14 with the Balanced response.
 
 ```bash
 sudo pacman -S --needed lsp-plugins-lv2
@@ -164,6 +171,18 @@ systemctl --user restart pipewire
 The filter targets the sink named
 `alsa_output.pci-0000_00_1f.3-platform-sof_sdw.HiFi__Speaker__sink`. Check
 yours with `pactl list short sinks` and edit the config if it differs.
+
+### icc-profile
+
+Optional, and not installed by default. The OLED panel is wide-gamut, and
+ASUS's factory colour profile makes ordinary content look right in Hyprland.
+The profile is ASUS's copyrighted file, so it is not included: copy it from
+the laptop's Windows install. [icc-profile/README.md](icc-profile/README.md)
+says where to find it and how to set it up.
+
+```bash
+ICC=/path/to/UX5406AA_8086_834C422A.icm ./install.sh icc-profile
+```
 
 ## Contributing
 

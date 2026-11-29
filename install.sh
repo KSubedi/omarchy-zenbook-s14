@@ -5,13 +5,14 @@
 #   ./install.sh fn-lock wake-boost
 #   ./install.sh --list
 #   IR=/path/to/impulse.wav ./install.sh speaker-tuning
+#   ICC=/path/to/profile.icm ./install.sh icc-profile
 #
 # Run it as your normal user. It asks for sudo when a component needs root.
 set -euo pipefail
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEFAULT=(fn-lock camera-key wake-boost ambient-sensor webcam-tuning npu-access keyboard-idle)
-OPTIONAL=(speaker-tuning)
+OPTIONAL=(speaker-tuning icc-profile)
 
 # DESTDIR stages everything under a directory and skips systemctl, udevadm and
 # sudo. It is for testing the installer, not for real installs.
@@ -112,6 +113,22 @@ install_speaker-tuning() {
   # The real home path goes in the config even when staging under DESTDIR.
   sed "s|@IR_FILE@|$HOME/$ir_dest|g" "$HERE/speaker-tuning/zenbook-speaker-fx.conf.in" >"$conf"
   echo "  speaker-tuning: run 'systemctl --user restart pipewire' to switch it on (audio stops for a moment)"
+}
+
+install_icc-profile() {
+  local icc=${ICC:-}
+  if [[ -z $icc || ! -f $icc ]]; then
+    echo "  icc-profile needs the profile file: ICC=/path/to/profile.icm $0 icc-profile" >&2
+    echo "  See icc-profile/README.md for where to get it." >&2
+    return 1
+  fi
+  local name
+  name=$(basename -- "$icc")
+  user_file 644 "$icc" ".local/share/icc/$name"
+  cat <<NOTE
+  icc-profile: add this to the laptop panel's rule in ~/.config/hypr/monitors.lua:
+    supports_hdr = -1, icc = "$HOME/.local/share/icc/$name"
+NOTE
 }
 
 if [[ ${1:-} == --list ]]; then
